@@ -125,6 +125,35 @@
     ctx.restore();
   }
 
+  // 시작 전 카운트다운: 줄어드는 원형 링 + 숫자 (매 초 살짝 튀어나옴)
+  function countdownCard(ctx, song, th, n, remain) {
+    const cx = W / 2, cy = H / 2 + 10, R = 200;
+    const frac = remain == null ? 1 : remain - Math.floor(remain - 1e-6); // 이번 초의 남은 비율 1→0
+    line(ctx, '곧 무대가 시작됩니다', cy - R - 90, 46, th.base);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = th.wipe;
+    ctx.shadowColor = th.wipe;
+    ctx.shadowBlur = 24;
+    ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); ctx.stroke();
+    ctx.restore();
+    const pop = 1 + 0.18 * Math.max(0, frac - 0.8) / 0.2; // 숫자가 바뀌는 순간 살짝 크게
+    ctx.save();
+    ctx.translate(cx, cy + 8);
+    ctx.scale(pop, pop);
+    setFont(ctx, 230);
+    ctx.shadowColor = th.wipe;
+    ctx.shadowBlur = 40;
+    ctx.fillStyle = th.accent;
+    ctx.fillText(String(n), 0, 0);
+    ctx.restore();
+    line(ctx, song.title, cy + R + 95, 56, th.accent);
+    line(ctx, song.performers, cy + R + 160, 36, th.dim);
+  }
+
   function titleCard(ctx, song, th, logo) {
     drawLogo(ctx, logo, null, H / 2 - 230, 160, 0.95);
     line(ctx, song.title, H / 2 + 20, 124, th.accent);
@@ -170,8 +199,7 @@
         corner = false;
         break;
       case 'countdown':
-        line(ctx, String(state.countdown), H / 2 + 10, 300, th.accent);
-        line(ctx, song.title, H - 140, 58, th.dim);
+        countdownCard(ctx, song, th, state.countdown, state.cdRemain);
         break;
       case 'interlude':
       case 'lyrics':
@@ -280,6 +308,7 @@
       }
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
       s.time = performance.now() / 1000;
+      s.cdRemain = started && t < timeline.audioStart ? timeline.audioStart - t : null;
       s.view = started ? KaraokeEngine.pairAt(timeline, t) : null;
       if (s.view && !s.view.beforeFirst && started) { // 제목 카드가 끝난 뒤 4초 표시 + 1초 페이드
         const since = t - timeline.audioStart - s.view.firstShow;

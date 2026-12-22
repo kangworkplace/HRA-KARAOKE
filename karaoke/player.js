@@ -160,10 +160,36 @@
     line(ctx, song.performers, H / 2 + 150, 58, th.base);
   }
 
-  // 왼쪽 위 로고 + (곡 시작 직후 몇 초) 로고 옆 곡 제목·가수
+  // 가사 위 빈 공간의 큰 로고: 테마 색을 입히고 아주 천천히 숨쉬듯 밝기 변화
+  const tinted = {};
+  function tintedLogo(logo, color) {
+    if (!logo || !logo.complete || !logo.naturalWidth || typeof document === 'undefined') return null;
+    if (!tinted[color]) {
+      const c = document.createElement('canvas');
+      c.width = logo.naturalWidth; c.height = logo.naturalHeight;
+      const x = c.getContext('2d');
+      x.drawImage(logo, 0, 0);
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = color;
+      x.fillRect(0, 0, c.width, c.height);
+      tinted[color] = c;
+    }
+    return tinted[color];
+  }
+  function drawWatermark(ctx, logo, th, time, opacity) {
+    const img = tintedLogo(logo, th.mark || th.accent);
+    if (!img) return;
+    const w = W * 0.4, h = w * img.height / img.width;
+    ctx.save();
+    ctx.globalAlpha = opacity * (0.8 + 0.2 * Math.sin(time * Math.PI * 2 / 9));
+    ctx.drawImage(img, W / 2 - w / 2, H * 0.34 - h / 2, w, h);
+    ctx.restore();
+  }
+
+  // 왼쪽 위 곡 제목·가수 (곡 시작 직후 몇 초)
   const LOGO_X = 80, LOGO_Y = 92, LOGO_H = 84;
   function drawCorner(ctx, song, th, logo, infoAlpha) {
-    const lw = drawLogo(ctx, logo, LOGO_X, LOGO_Y, LOGO_H, 0.8) || 0;
+    const lw = -34;
     if (infoAlpha > 0) {
       ctx.save();
       ctx.globalAlpha = infoAlpha;
@@ -205,6 +231,7 @@
       case 'lyrics':
         if (!v) break;
         if (v.beforeFirst) { titleCard(ctx, song, th, logo); corner = false; break; }
+        drawWatermark(ctx, logo, th, state.time || 0, state.markOpacity == null ? 0.12 : state.markOpacity);
         if (v.current) {
           const c = lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
           if (v.current.dots) dots(ctx, v.current.dots, c.x, CUR_Y - c.size * 0.95, th);
@@ -214,7 +241,7 @@
       default:
         break;
     }
-    if (corner) drawCorner(ctx, song, th, logo, state.info || 0);
+    if (corner && state.info) drawCorner(ctx, song, th, logo, state.info);
     if (state.phase === 'outro' || state.phase === 'end') { // fade: 1 → 0 (검정 오버레이)
       ctx.globalAlpha = 1 - state.fade;
       ctx.fillStyle = '#000';
@@ -250,6 +277,7 @@
   const ctx = canvas.getContext('2d');
   const back = document.getElementById('back');
   const recordMode = params.get('record') === '1';
+  const markOpacity = params.has('mark') ? Number(params.get('mark')) : 0.12; // 큰 로고 진하기 (테스트용 ?mark=0.1)
   let backTimer = null;
   function hideBack() { if (back) back.classList.add('off'); }
   function peekBack() {
@@ -308,6 +336,7 @@
       }
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
       s.time = performance.now() / 1000;
+      s.markOpacity = markOpacity;
       s.cdRemain = started && t < timeline.audioStart ? timeline.audioStart - t : null;
       s.view = started ? KaraokeEngine.pairAt(timeline, t) : null;
       if (s.view && !s.view.beforeFirst && started) { // 제목 카드가 끝난 뒤 4초 표시 + 1초 페이드

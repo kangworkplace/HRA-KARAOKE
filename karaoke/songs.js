@@ -6,7 +6,7 @@ var SONGS = {
     performers: '최형기 & 강윤지',
     audio: '../노래/최형기 강윤지 - 칵테일 사랑.mp3',
     timing: 'timings/cocktail.json',
-    theme: { bg: ['#1a0f0a', '#3a2214', '#5a3318'], accent: '#ffc65c', wipe: '#ffc23d', base: '#fff3e0', dim: '#b89a7a', aurora: ['rgba(255,150,60,0.16)', 'rgba(255,90,70,0.10)', 'rgba(255,200,110,0.10)'], stars: false },
+    theme: { bg: ['#1a0f0a', '#3a2214', '#5a3318'], accent: '#ffc65c', wipe: '#ffc23d', base: '#fff3e0', dim: '#b89a7a', mark: '#ffcf7a', aurora: ['rgba(255,150,60,0.16)', 'rgba(255,90,70,0.10)', 'rgba(255,200,110,0.10)'], stars: false },
     lines: [
       "마음 울적한 날엔 거리를 걸어보고",
       "향기로운 칵테일에 취해도 보고",
@@ -52,7 +52,7 @@ var SONGS = {
     performers: '오연정 강사님 & 이예나',
     audio: '../노래/오연정 이예나 - A Million Dreams.mp3',
     timing: 'timings/million.json',
-    theme: { bg: ['#050b1f', '#0d1b3e', '#1a2a5c'], accent: '#ffd978', wipe: '#4fe6e0', base: '#f2f6ff', dim: '#8f9abd', aurora: ['rgba(60,140,255,0.16)', 'rgba(70,230,210,0.10)', 'rgba(150,100,255,0.10)'], stars: true },
+    theme: { bg: ['#050b1f', '#0d1b3e', '#1a2a5c'], accent: '#ffd978', wipe: '#4fe6e0', base: '#f2f6ff', dim: '#8f9abd', mark: '#8fc4ff', aurora: ['rgba(60,140,255,0.16)', 'rgba(70,230,210,0.10)', 'rgba(150,100,255,0.10)'], stars: true },
     lines: [
       "I close my eyes and I can see",
       "A world that's waiting up for me",

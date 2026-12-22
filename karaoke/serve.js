@@ -19,6 +19,7 @@ const TYPES = {
 http.createServer((req, res) => {
   let rel;
   try { rel = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
+  if (rel.endsWith('/')) rel += 'index.html';
   if (rel.includes('\0')) { res.writeHead(400); return res.end('Bad request'); }
   const file = path.resolve(path.join(ROOT, rel));
   if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }

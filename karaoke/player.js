@@ -1,15 +1,15 @@
 // 노래방 가사 영상 재생기: 1920x1080 canvas에 KaraokeEngine 상태를 그린다.
 (function () {
   const W = 1920, H = 1080;
-  const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  const FONT = '"Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
   const MAX_W = W * 0.9;
 
   function fitFont(ctx, text, size) {
-    ctx.font = `bold ${size}px ${FONT}`;
+    ctx.font = `800 ${size}px ${FONT}`;
     const w = ctx.measureText(text).width;
     if (w > MAX_W) {
       size = Math.floor(size * MAX_W / w);
-      ctx.font = `bold ${size}px ${FONT}`;
+      ctx.font = `800 ${size}px ${FONT}`;
     }
   }
 
@@ -64,9 +64,9 @@
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let size = KSIZE;
-    ctx.font = `bold ${size}px ${FONT}`;
+    ctx.font = `800 ${size}px ${FONT}`;
     let w = ctx.measureText(slot.text).width;
-    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `bold ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
+    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `800 ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
     const x = (W - w) / 2;
     const wipe = th.wipe || th.accent;
     ctx.lineJoin = 'round';
@@ -85,7 +85,7 @@
       ctx.restore();
     }
     if (slot.dots) {
-      ctx.font = `bold 44px ${FONT}`;
+      ctx.font = `800 44px ${FONT}`;
       const d = Array(slot.dots).fill('●').join(' ');
       ctx.lineWidth = 8;
       ctx.strokeText(d, x, y - size * 0.95);
@@ -131,6 +131,12 @@
       default:
         break;
     }
+    if (state.phase !== 'intro' && !(state.karaoke && state.karaoke.beforeFirst) && logo && logo.complete && logo.naturalWidth) {
+      const lh = 64, lw = lh * logo.naturalWidth / logo.naturalHeight;
+      ctx.globalAlpha = 0.9;
+      ctx.drawImage(logo, 56, 44, lw, lh);
+      ctx.globalAlpha = 1;
+    }
     if (state.phase === 'outro' || state.phase === 'end') { // fade: 1 → 0 (검정 오버레이)
       ctx.globalAlpha = 1 - state.fade;
       ctx.fillStyle = '#000';
@@ -164,6 +170,20 @@
   }
 
   const ctx = canvas.getContext('2d');
+  const back = document.getElementById('back');
+  const recordMode = params.get('record') === '1';
+  let backTimer = null;
+  function hideBack() { if (back) back.classList.add('off'); }
+  function peekBack() {
+    if (!back || recordMode) return;
+    back.classList.remove('off');
+    clearTimeout(backTimer);
+    if (started && !finished) backTimer = setTimeout(hideBack, 3000);
+  }
+  if (recordMode) hideBack();
+  ['mousemove', 'touchstart'].forEach((ev) => document.addEventListener(ev, peekBack, { passive: true }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) location.href = '../'; });
+  if (document.fonts && document.fonts.load) document.fonts.load('800 92px Pretendard');
   const audio = new Audio(song.audio);
   audio.preload = 'auto';
   audio.addEventListener('error', () => fail('음원 파일(' + song.audio + ')을 불러오지 못했습니다.'));
@@ -178,8 +198,7 @@
     if (!timeline || started) return;
     started = true; running = true;
     hint.hidden = true;
-    const back = document.getElementById('back');
-    if (back) back.hidden = true;
+    hideBack();
     lastNow = performance.now();
     t = 0;
   }
@@ -212,7 +231,7 @@
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
       s.karaoke = started ? KaraokeEngine.slotsAt(timeline, t) : null;
       if (s.phase === 'lyrics' && s.current != null) lastLyrics = s;
-      if (s.phase === 'end' && !finished) { finished = true; audio.pause(); }
+      if (s.phase === 'end' && !finished) { finished = true; audio.pause(); peekBack(); }
       drawFrame(ctx, song, s, lastLyrics, logo);
     }
     requestAnimationFrame(tick);

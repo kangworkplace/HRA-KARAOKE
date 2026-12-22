@@ -1,0 +1,125 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { buildTimeline, stateAt } = require('./engine.js');
+
+const song = { lines: ['줄0', '줄1', '줄2'] };
+const timing = {
+  audioDuration: 30,
+  lines: [{ start: 0, end: 3 }, { start: 5, end: 8 }, { start: 20, end: 24 }],
+};
+const tl = buildTimeline(song, timing); // audioStart=9, total=41
+const A = 9;
+
+test('타임라인 기본값', () => {
+  assert.strictEqual(tl.audioStart, 9);
+  assert.strictEqual(tl.total, 41);
+});
+
+test('intro', () => {
+  assert.strictEqual(stateAt(tl, 0).phase, 'intro');
+  assert.strictEqual(stateAt(tl, 3.9).phase, 'intro');
+});
+
+test('countdown 5→1 후 lyrics', () => {
+  const s = stateAt(tl, 4.0);
+  assert.strictEqual(s.phase, 'countdown');
+  assert.strictEqual(s.countdown, 5);
+  assert.strictEqual(stateAt(tl, 8.5).countdown, 1);
+  assert.strictEqual(stateAt(tl, 9.0).phase, 'lyrics');
+});
+
+test('첫 가사가 음원 0초 → 간주 아님', () => {
+  const s = stateAt(tl, 9.5);
+  assert.strictEqual(s.phase, 'lyrics');
+  assert.strictEqual(s.current, '줄0');
+  assert.strictEqual(s.prev, null);
+  assert.strictEqual(s.next, '줄1');
+  assert.strictEqual(s.lineIndex, 0);
+});
+
+test('짧은 공백(2초)은 일반 전환', () => {
+  const a = stateAt(tl, A + 4);
+  assert.strictEqual(a.phase, 'lyrics');
+  assert.strictEqual(a.current, '줄0');
+  const b = stateAt(tl, A + 5.5);
+  assert.strictEqual(b.current, '줄1');
+  assert.strictEqual(b.prev, '줄0');
+  assert.strictEqual(b.next, '줄2');
+});
+
+test('긴 공백(12초)은 간주, dots 카운트', () => {
+  const s = stateAt(tl, A + 10);
+  assert.strictEqual(s.phase, 'interlude');
+  assert.strictEqual(s.dots, null);
+  assert.strictEqual(stateAt(tl, A + 17.5).dots, 3);
+  assert.strictEqual(stateAt(tl, A + 19.5).dots, 1);
+});
+
+test('간주 경계: 정확히 6초는 간주, 5.99초는 일반', () => {
+  const mk = (nextStart) => buildTimeline({ lines: ['a', 'b'] }, {
+    audioDuration: 40,
+    lines: [{ start: 0, end: 10 }, { start: nextStart, end: nextStart + 3 }],
+  });
+  assert.strictEqual(stateAt(mk(16), A + 12).phase, 'interlude');
+  assert.strictEqual(stateAt(mk(15.99), A + 12).phase, 'lyrics');
+  assert.strictEqual(stateAt(mk(15.99), A + 12).current, 'a');
+});
+
+test('첫 줄이 늦게 시작: 6초 이상이면 간주, 미만이면 lyrics(current=null,next=줄0)', () => {
+  const mk = (first) => buildTimeline({ lines: ['a', 'b'] }, {
+    audioDuration: 40,
+    lines: [{ start: first, end: first + 3 }, { start: first + 4, end: first + 7 }],
+  });
+  const long = stateAt(mk(10), A + 2);
+  assert.strictEqual(long.phase, 'interlude');
+  assert.strictEqual(long.next, 'a');
+  assert.strictEqual(long.prev, null);
+  assert.strictEqual(stateAt(mk(10), A + 7.5).dots, 3);
+  const short = stateAt(mk(4), A + 1);
+  assert.strictEqual(short.phase, 'lyrics');
+  assert.strictEqual(short.current, null);
+  assert.strictEqual(short.prev, null);
+  assert.strictEqual(short.next, 'a');
+  assert.strictEqual(short.lineIndex, null);
+});
+
+test('같은 문장 반복도 lineIndex로 구분', () => {
+  const t2 = buildTimeline({ lines: ['후렴', '다른', '후렴'] }, timing);
+  const s = stateAt(t2, A + 21);
+  assert.strictEqual(s.lineIndex, 2);
+  assert.strictEqual(s.current, '후렴');
+  assert.strictEqual(s.prev, '다른');
+  assert.strictEqual(stateAt(t2, A + 1).lineIndex, 0);
+});
+
+test('마지막 줄: next=null, 마지막 줄 이후 outro 전까지 lyrics 유지', () => {
+  const s = stateAt(tl, A + 21);
+  assert.strictEqual(s.next, null);
+  const after = stateAt(tl, A + 27);
+  assert.strictEqual(after.phase, 'lyrics');
+  assert.strictEqual(after.current, '줄2');
+});
+
+test('outro 페이드, end, 음수 t', () => {
+  const s = stateAt(tl, tl.total - 1);
+  assert.strictEqual(s.phase, 'outro');
+  assert.ok(s.fade > 0 && s.fade < 1);
+  assert.strictEqual(stateAt(tl, tl.total + 5).phase, 'end');
+  assert.strictEqual(stateAt(tl, -1).phase, 'intro');
+  assert.strictEqual(stateAt(tl, 20).fade, 1);
+});
+
+test('float epsilon: end 2.04 → next start 8.04 is an interlude', () => {
+  const t = buildTimeline({ lines: ['a', 'b'] }, {
+    audioDuration: 40,
+    lines: [{ start: 0, end: 2.04 }, { start: 8.04, end: 11 }],
+  });
+  assert.strictEqual(stateAt(t, A + 5).phase, 'interlude');
+});
+
+test('타이밍 줄 수가 다르면 오류', () => {
+  assert.throws(
+    () => buildTimeline({ lines: ['a', 'b', 'c'] }, { audioDuration: 10, lines: [{ start: 0, end: 1 }] }),
+    /타이밍 줄 수\(1\)가 가사 줄 수\(3\)와 다릅니다/
+  );
+});

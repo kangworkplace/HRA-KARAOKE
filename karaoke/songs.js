@@ -6,7 +6,7 @@ var SONGS = {
     performers: '최형기 & 강윤지',
     audio: '../노래/최형기 강윤지 - 칵테일 사랑.mp3',
     timing: 'timings/cocktail.json',
-    theme: { bg: ['#1a0f0a', '#3a2214', '#5a3318'], accent: '#ff9d4d', text: '#fff4e6', dim: '#a8896d' },
+    theme: { bg: ['#1a0f0a', '#3a2214', '#5a3318'], accent: '#ff9d4d', wipe: '#ff8a3d', text: '#fff4e6', dim: '#a8896d' },
     lines: [
       "마음 울적한 날엔 거리를 걸어보고",
       "향기로운 칵테일에 취해도 보고",
@@ -52,7 +52,7 @@ var SONGS = {
     performers: '오연정 강사님 & 이예나',
     audio: '../노래/오연정 이예나 - A Million Dreams.mp3',
     timing: 'timings/million.json',
-    theme: { bg: ['#050b1f', '#0d1b3e', '#1a2a5c'], accent: '#ffd978', text: '#f4f6ff', dim: '#8791b3' },
+    theme: { bg: ['#050b1f', '#0d1b3e', '#1a2a5c'], accent: '#ffd978', wipe: '#5ec8ff', text: '#f4f6ff', dim: '#8791b3' },
     lines: [
       "I close my eyes and I can see",
       "A world that's waiting up for me",

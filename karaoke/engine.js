@@ -79,5 +79,43 @@
     });
   }
 
-  return { DEFAULTS, buildTimeline, stateAt };
+  // ---- TJ노래방식 두 줄 보기 ----
+  // 줄 i는 i % 2 자리(0=위, 1=아래)에 나온다. 각 자리에는 아직 다 부르지 않은 가장 앞 줄이 보이고,
+  // 시작까지 LEAD초 넘게 남은 줄은 숨긴다. progress는 왼쪽부터 글자색이 차오르는 비율(0~1).
+  const LEAD = 5;
+  function syllables(str) {
+    let ko = 0, en = 0;
+    for (const ch of str) {
+      if (/[\uAC00-\uD7A3]/.test(ch)) ko++;
+      else if (/[A-Za-z]/.test(ch)) en++;
+    }
+    return ko + en / 3.2;
+  }
+  function wipeEnd(lines, i) {
+    const L = lines[i], next = lines[i + 1];
+    const est = Math.max(1.5, syllables(L.text) * 0.36);
+    const gap = next ? next.start - L.start : Infinity;
+    return L.start + Math.min(est, gap * 0.92);
+  }
+  function slotsAt(tl, t) {
+    const o = tl.opts, lines = tl.lines;
+    const a = t - tl.audioStart;
+    const out = { slots: [null, null], beforeFirst: false };
+    if (a < 0 || a >= tl.audioDuration || lines.length === 0) return out;
+    out.beforeFirst = a < lines[0].start - LEAD;
+    for (let s = 0; s < 2; s++) {
+      let j = s;
+      while (j < lines.length && wipeEnd(lines, j) <= a) j += 2;
+      if (j >= lines.length || lines[j].start - a > LEAD) continue;
+      const st = lines[j].start, we = wipeEnd(lines, j);
+      const progress = Math.min(1, Math.max(0, (a - st) / (we - st)));
+      const prevEnd = j === 0 ? 0 : wipeEnd(lines, j - 1);
+      let dots = null;
+      if (a < st && st - prevEnd >= o.interludeMinGap - 1e-9) dots = dotsAt(o, a, st);
+      out.slots[s] = { index: j, text: lines[j].text, progress, dots };
+    }
+    return out;
+  }
+
+  return { DEFAULTS, buildTimeline, stateAt, slotsAt };
 });

@@ -56,6 +56,51 @@
     ctx.drawImage(logo, W / 2 - w / 2, cy - h / 2, w, h);
   }
 
+  // TJ노래방식 한 줄: 흰 글씨 + 검은 테두리, 부른 만큼 왼쪽부터 wipe 색으로 채움
+  const SLOT_Y = [H * 0.66, H * 0.84];
+  const KSIZE = 92;
+  function karaokeLine(ctx, slot, y, th) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    let size = KSIZE;
+    ctx.font = `bold ${size}px ${FONT}`;
+    let w = ctx.measureText(slot.text).width;
+    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `bold ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
+    const x = (W - w) / 2;
+    const wipe = th.wipe || th.accent;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.round(size * 0.16);
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.strokeText(slot.text, x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(slot.text, x, y);
+    if (slot.progress > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 10, y - size, 10 + w * slot.progress, size * 2);
+      ctx.clip();
+      ctx.fillStyle = wipe;
+      ctx.fillText(slot.text, x, y);
+      ctx.restore();
+    }
+    if (slot.dots) {
+      ctx.font = `bold 44px ${FONT}`;
+      const d = Array(slot.dots).fill('●').join(' ');
+      ctx.lineWidth = 8;
+      ctx.strokeText(d, x, y - size * 0.95);
+      ctx.fillStyle = wipe;
+      ctx.fillText(d, x, y - size * 0.95);
+    }
+    ctx.restore();
+  }
+
+  function titleCard(ctx, song, th, logo) {
+    drawLogo(ctx, logo, H / 2 - 230, 150);
+    line(ctx, song.title, H / 2 + 20, 120, th.accent);
+    line(ctx, song.performers, H / 2 + 150, 56, th.text);
+  }
+
   function drawFrame(ctx, song, state, lastLyrics, logo) {
     const th = song.theme;
     ctx.save();
@@ -66,31 +111,22 @@
     
     switch (state.phase) {
       case 'intro':
-        drawLogo(ctx, logo, H / 2 - 230, 150);
-        line(ctx, song.title, H / 2 + 20, 120, th.accent);
-        line(ctx, song.performers, H / 2 + 150, 56, th.text);
+        titleCard(ctx, song, th, logo);
         break;
       case 'countdown':
         line(ctx, String(state.countdown), H / 2 + 10, 280, th.accent);
         line(ctx, song.title, H - 140, 56, th.dim);
         break;
       case 'interlude':
-        line(ctx, state.prev, H / 2 - 260, 56, th.dim);
-        line(ctx, '♪ 간주', H / 2 - 40, 96, th.accent);
-        if (state.dots) line(ctx, '●'.repeat(state.dots).split('').join('  '), H / 2 + 90, 64, th.text);
-        line(ctx, state.next, H / 2 + 260, 56, th.dim);
+      case 'lyrics': {
+        const k = state.karaoke;
+        if (!k) break;
+        if (k.beforeFirst) { titleCard(ctx, song, th, logo); break; }
+        if (!k.slots[0] && !k.slots[1]) { line(ctx, '♪  간주 중  ♪', (SLOT_Y[0] + SLOT_Y[1]) / 2, 56, th.dim); break; }
+        k.slots.forEach((slot, i) => { if (slot) karaokeLine(ctx, slot, SLOT_Y[i], th); });
         break;
-      case 'outro': // 마지막 가사 화면을 그대로 두고 전체를 검정으로 페이드
-        if (lastLyrics) {
-          line(ctx, lastLyrics.prev, H / 2 - 200, 56, th.dim);
-          line(ctx, lastLyrics.current, H / 2, 96, th.accent);
-          line(ctx, lastLyrics.next, H / 2 + 200, 56, th.dim);
-        }
-        break;
-      case 'lyrics':
-        line(ctx, state.prev, H / 2 - 200, 56, th.dim);
-        line(ctx, state.current, H / 2, 96, th.accent);
-        line(ctx, state.next, H / 2 + 200, 56, th.dim);
+      }
+      case 'outro':
         break;
       default:
         break;
@@ -174,6 +210,7 @@
         }
       }
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
+      s.karaoke = started ? KaraokeEngine.slotsAt(timeline, t) : null;
       if (s.phase === 'lyrics' && s.current != null) lastLyrics = s;
       if (s.phase === 'end' && !finished) { finished = true; audio.pause(); }
       drawFrame(ctx, song, s, lastLyrics, logo);

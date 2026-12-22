@@ -3,10 +3,10 @@
 HRA 20기 송년회 무대(칵테일 사랑, A Million Dreams)용 노래방식 가사 영상 도구입니다.
 원본 작업은 HRA-HAPPY-YEAR 저장소의 `송년회 리얼/karaoke` 브랜치 `karaoke-lyrics-video`에 있습니다.
 
-## 출연자용
+## 사이트
 - 주소: https://kangworkplace.github.io/HRA-KARAOKE/
-- 노래를 고르고, 노래를 들으며 가사가 시작될 때마다 큰 버튼을 누른 뒤 "결과 보내기"로 카톡에 보내 주세요.
-- 블루투스 이어폰 말고 휴대폰 스피커나 유선 이어폰으로 해 주세요.
+- 첫 화면에서 노래를 고르면 노래방 화면이 열립니다. 화면을 누르거나 스페이스바로 시작.
+- 가사 타이밍은 원곡 싱크 가사(lrclib) 기준입니다. 안 맞으면 첫 화면 아래 "직접 찍기"로 출연자가 다시 찍을 수 있어요.
 
 ## 운영자용
 - 받은 결과(JSON)를 `karaoke/timings/<곡id>.json`에 저장합니다. (`cocktail`, `million`)

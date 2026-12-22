@@ -50,7 +50,13 @@
     ctx.restore();
   }
 
-  function drawFrame(ctx, song, state, lastLyrics) {
+  function drawLogo(ctx, logo, cy, h) {
+    if (!logo || !logo.complete || !logo.naturalWidth) return;
+    const w = h * logo.naturalWidth / logo.naturalHeight;
+    ctx.drawImage(logo, W / 2 - w / 2, cy - h / 2, w, h);
+  }
+
+  function drawFrame(ctx, song, state, lastLyrics, logo) {
     const th = song.theme;
     ctx.save();
     ctx.globalAlpha = 1;
@@ -60,8 +66,9 @@
     
     switch (state.phase) {
       case 'intro':
-        line(ctx, song.title, H / 2 - 50, 120, th.accent);
-        line(ctx, song.performers, H / 2 + 80, 56, th.text);
+        drawLogo(ctx, logo, H / 2 - 230, 150);
+        line(ctx, song.title, H / 2 + 20, 120, th.accent);
+        line(ctx, song.performers, H / 2 + 150, 56, th.text);
         break;
       case 'countdown':
         line(ctx, String(state.countdown), H / 2 + 10, 280, th.accent);
@@ -100,6 +107,8 @@
 
   const params = new URLSearchParams(location.search);
   const id = params.get('song');
+  const logo = new Image();
+  logo.src = '../assets/hra-logo-white.png';
   const canvas = document.getElementById('stage');
   const hint = document.getElementById('hint');
   const err = document.getElementById('err');
@@ -133,6 +142,8 @@
     if (!timeline || started) return;
     started = true; running = true;
     hint.hidden = true;
+    const back = document.getElementById('back');
+    if (back) back.hidden = true;
     lastNow = performance.now();
     t = 0;
   }
@@ -165,7 +176,7 @@
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
       if (s.phase === 'lyrics' && s.current != null) lastLyrics = s;
       if (s.phase === 'end' && !finished) { finished = true; audio.pause(); }
-      drawFrame(ctx, song, s, lastLyrics);
+      drawFrame(ctx, song, s, lastLyrics, logo);
     }
     requestAnimationFrame(tick);
   }

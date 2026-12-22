@@ -124,43 +124,44 @@ test('타이밍 줄 수가 다르면 오류', () => {
   );
 });
 
-// ---- slotsAt (TJ식 두 줄) ----
+// ---- pairAt (현재 줄 + 다음 줄 고정) ----
 {
-  const { buildTimeline: bt, slotsAt } = require('./engine.js');
+  const { buildTimeline: bt, pairAt } = require('./engine.js');
   const song = { lines: ['가나다라마', '바사아자차', '카타파하가', '나다라마바'] };
   const timing = { audioDuration: 60, lines: [{ start: 10, end: 12 }, { start: 13, end: 15 }, { start: 16, end: 18 }, { start: 30, end: 32 }] };
   const tl = bt(song, timing);
-  const at = (a) => slotsAt(tl, tl.audioStart + a);
-  test('slotsAt: 각 줄은 시작 5초 전부터 위/아래 자리에 보인다', () => {
-    assert.deepStrictEqual(at(4).slots, [null, null]);
+  const at = (a) => pairAt(tl, tl.audioStart + a);
+  test('pairAt: 첫 줄 5초 전까지는 제목 카드(beforeFirst)', () => {
     assert.strictEqual(at(4).beforeFirst, true);
-    const v = at(6);
-    assert.strictEqual(v.slots[0].index, 0);
-    assert.strictEqual(v.slots[1], null);
-    assert.strictEqual(v.slots[0].progress, 0);
-    assert.strictEqual(at(8.5).slots[1].index, 1);
+    assert.strictEqual(at(4).current, null);
+    assert.strictEqual(at(4).firstShow, 5);
   });
-  test('slotsAt: 첫 줄 앞 간주 마지막 3초에 점 카운트다운', () => {
-    assert.strictEqual(at(7.5).slots[0].dots, 3);
-    assert.strictEqual(at(9.5).slots[0].dots, 1);
-    assert.strictEqual(at(9.5).slots[1].dots, null);
+  test('pairAt: 처음부터 두 줄(현재+다음)이 함께 보인다', () => {
+    const v = at(5.5);
+    assert.strictEqual(v.current.index, 0);
+    assert.strictEqual(v.next.index, 1);
+    assert.strictEqual(v.current.progress, 0);
   });
-  test('slotsAt: 부르는 동안 progress가 0→1로 차오른다', () => {
-    const p1 = at(10.5).slots[0].progress, p2 = at(11.5).slots[0].progress;
+  test('pairAt: 첫 줄 앞 마지막 3초 점 카운트다운', () => {
+    assert.strictEqual(at(7.5).current.dots, 3);
+    assert.strictEqual(at(9.5).current.dots, 1);
+  });
+  test('pairAt: 부르는 동안 progress 0→1, 다 부르면 다음 줄이 현재 줄이 된다', () => {
+    const p1 = at(10.5).current.progress, p2 = at(11.5).current.progress;
     assert.ok(p1 > 0 && p2 > p1 && p2 <= 1);
+    const v = at(12.5);
+    assert.strictEqual(v.current.index, 1);
+    assert.strictEqual(v.next.index, 2);
   });
-  test('slotsAt: 위 줄을 다 부르면 그 자리에 다음다음 줄(2)이 나온다', () => {
-    const v = at(13.5);
-    assert.strictEqual(v.slots[0].index, 2);
-    assert.strictEqual(v.slots[1].index, 1);
+  test('pairAt: 긴 공백 동안에도 다음에 부를 줄과 그다음 줄을 고정 표시, 끝 3초 점', () => {
+    const v = at(20);
+    assert.strictEqual(v.current.index, 3);
+    assert.strictEqual(v.current.dots, null);
+    assert.strictEqual(v.next, null);
+    assert.strictEqual(at(28.5).current.dots, 2);
   });
-  test('slotsAt: 다음 줄이 5초 넘게 남으면 그 자리는 비운다', () => {
-    const v = at(16.5);
-    assert.strictEqual(v.slots[0].index, 2);
-    assert.strictEqual(v.slots[1], null);
-  });
-  test('slotsAt: 긴 공백 뒤 줄에도 점 카운트다운, 곡 끝나면 비움', () => {
-    assert.strictEqual(at(28.5).slots[1].dots, 2);
-    assert.deepStrictEqual(at(61).slots, [null, null]);
+  test('pairAt: 곡이 끝나면 비움', () => {
+    assert.strictEqual(at(61).current, null);
+    assert.strictEqual(at(40).current, null);
   });
 }

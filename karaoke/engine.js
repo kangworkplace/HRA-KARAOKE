@@ -79,9 +79,7 @@
     });
   }
 
-  // ---- TJ노래방식 두 줄 보기 ----
-  // 줄 i는 i % 2 자리(0=위, 1=아래)에 나온다. 각 자리에는 아직 다 부르지 않은 가장 앞 줄이 보이고,
-  // 시작까지 LEAD초 넘게 남은 줄은 숨긴다. progress는 왼쪽부터 글자색이 차오르는 비율(0~1).
+  // ---- 노래방 가사 보기 ----
   const LEAD = 5;
   function syllables(str) {
     let ko = 0, en = 0;
@@ -97,25 +95,26 @@
     const gap = next ? next.start - L.start : Infinity;
     return L.start + Math.min(est, gap * 0.92);
   }
-  function slotsAt(tl, t) {
+  // 고정 2줄: 지금 부르는(또는 곧 부를) 줄 + 그다음 줄. 첫 줄 LEAD초 전까지는 제목 카드.
+  function pairAt(tl, t) {
     const o = tl.opts, lines = tl.lines;
     const a = t - tl.audioStart;
-    const out = { slots: [null, null], beforeFirst: false };
-    if (a < 0 || a >= tl.audioDuration || lines.length === 0) return out;
-    out.beforeFirst = a < lines[0].start - LEAD;
-    for (let s = 0; s < 2; s++) {
-      let j = s;
-      while (j < lines.length && wipeEnd(lines, j) <= a) j += 2;
-      if (j >= lines.length || lines[j].start - a > LEAD) continue;
-      const st = lines[j].start, we = wipeEnd(lines, j);
-      const progress = Math.min(1, Math.max(0, (a - st) / (we - st)));
-      const prevEnd = j === 0 ? 0 : wipeEnd(lines, j - 1);
-      let dots = null;
-      if (a < st && st - prevEnd >= o.interludeMinGap - 1e-9) dots = dotsAt(o, a, st);
-      out.slots[s] = { index: j, text: lines[j].text, progress, dots };
-    }
+    const out = { current: null, next: null, beforeFirst: false, firstShow: 0 };
+    if (lines.length === 0) return out;
+    out.firstShow = Math.max(0, lines[0].start - LEAD);
+    if (a < 0 || a >= tl.audioDuration) return out;
+    if (a < out.firstShow) { out.beforeFirst = true; return out; }
+    let j = 0;
+    while (j < lines.length && wipeEnd(lines, j) <= a) j++;
+    if (j >= lines.length) return out;
+    const st = lines[j].start, we = wipeEnd(lines, j);
+    const prevEnd = j === 0 ? 0 : wipeEnd(lines, j - 1);
+    let dots = null;
+    if (a < st && st - prevEnd >= o.interludeMinGap - 1e-9) dots = dotsAt(o, a, st);
+    out.current = { index: j, text: lines[j].text, progress: Math.min(1, Math.max(0, (a - st) / (we - st))), dots };
+    if (j + 1 < lines.length) out.next = { index: j + 1, text: lines[j + 1].text };
     return out;
   }
 
-  return { DEFAULTS, buildTimeline, stateAt, slotsAt };
+  return { DEFAULTS, buildTimeline, stateAt, pairAt };
 });

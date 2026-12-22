@@ -1,26 +1,36 @@
 // 노래방 가사 영상 재생기: 1920x1080 canvas에 KaraokeEngine 상태를 그린다.
+// 빔프로젝터·대형 TV 전체화면 기준: 큰 글씨, 얇은 테두리 + 부드러운 그림자, 테마별 강조색.
 (function () {
   const W = 1920, H = 1080;
   const FONT = '"Black Han Sans", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-  const MAX_W = W * 0.9;
+  const MAX_W = W * 0.88;
 
-  function fitFont(ctx, text, size) {
+  function setFont(ctx, size) {
     ctx.font = `400 ${size}px ${FONT}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = Math.round(size * 0.035) + 'px'; // 획이 뭉치지 않게 살짝 벌림
+  }
+  function fitSize(ctx, text, size) {
+    setFont(ctx, size);
     const w = ctx.measureText(text).width;
-    if (w > MAX_W) {
-      size = Math.floor(size * MAX_W / w);
-      ctx.font = `400 ${size}px ${FONT}`;
-    }
+    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); setFont(ctx, size); }
+    return size;
   }
 
+  // 그림자 있는 가운데 정렬 글씨 (제목 카드·카운트다운 등)
   function line(ctx, text, y, size, color) {
     if (text == null) return;
-    fitFont(ctx, text, size);
+    ctx.save();
+    fitSize(ctx, text, size);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
     ctx.fillStyle = color;
     ctx.fillText(text, W / 2, y);
+    ctx.restore();
   }
 
-  function drawBackground(ctx, song) {
+  // 오로라: 아주 느리게 움직이는 큰 빛 번짐 (주기 수십 초)
+  function drawBackground(ctx, song, time) {
     const th = song.theme;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, th.bg[0]);
@@ -29,114 +39,154 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    if (song.id === 'cocktail') { // 아주 은은한 따뜻한 빛
-      const r = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, 900);
-      r.addColorStop(0, 'rgba(255,157,77,0.10)');
-      r.addColorStop(1, 'rgba(255,157,77,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    (th.aurora || []).forEach((c, i) => {
+      const ph = time / (34 + i * 9) * Math.PI * 2 + i * 2.1;
+      const x = W * (0.5 + 0.38 * Math.sin(ph)), y = H * (0.42 + 0.22 * Math.cos(ph * 0.8 + i));
+      const r = ctx.createRadialGradient(x, y, 0, x, y, 820);
+      r.addColorStop(0, c);
+      r.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = r;
       ctx.fillRect(0, 0, W, H);
-    } else { // 희미한 별 (고정 배치)
-      ctx.fillStyle = 'rgba(255,217,120,0.35)';
-      for (let i = 0; i < 40; i++) {
-        const x = (i * 947 + 131) % W, y = (i * 389 + 57) % (H * 0.45), s = 1 + (i % 3);
+    });
+    ctx.globalCompositeOperation = 'source-over';
+    if (th.stars) { // 희미하게 깜빡이는 별 (고정 배치)
+      for (let i = 0; i < 46; i++) {
+        const x = (i * 947 + 131) % W, y = (i * 389 + 57) % (H * 0.5), s = 1 + (i % 3);
+        ctx.fillStyle = `rgba(255,236,190,${0.18 + 0.2 * (0.5 + 0.5 * Math.sin(time * 0.7 + i))})`;
         ctx.fillRect(x, y, s, s);
       }
     }
     const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.5, W / 2, H / 2, H * 1.1); // 비네트
     v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,0.35)');
+    v.addColorStop(1, 'rgba(0,0,0,0.4)');
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
 
-  function drawLogo(ctx, logo, cy, h) {
+  function drawLogo(ctx, logo, cx, cy, h, alpha) {
     if (!logo || !logo.complete || !logo.naturalWidth) return;
     const w = h * logo.naturalWidth / logo.naturalHeight;
-    ctx.drawImage(logo, W / 2 - w / 2, cy - h / 2, w, h);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 12;
+    ctx.drawImage(logo, cx == null ? W / 2 - w / 2 : cx, cy - h / 2, w, h);
+    ctx.restore();
+    return w;
   }
 
-  // TJ노래방식 한 줄: 흰 글씨 + 검은 테두리, 부른 만큼 왼쪽부터 wipe 색으로 채움
-  const SLOT_Y = [H * 0.66, H * 0.84];
-  const KSIZE = 92;
-  function karaokeLine(ctx, slot, y, th) {
+  // 가사 한 줄: 기본색 + 얇은 테두리 + 부드러운 그림자, progress만큼 왼쪽부터 강조색
+  const CUR_Y = H * 0.68, NEXT_Y = H * 0.85;
+  const CUR_SIZE = 104, NEXT_SIZE = 74;
+  function lyricLine(ctx, text, y, baseSize, th, progress, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const size = fitSize(ctx, text, baseSize);
+    const w = ctx.measureText(text).width;
+    const x = (W - w) / 2;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(4, Math.round(size * 0.115));
+    ctx.strokeStyle = 'rgba(10,8,16,0.9)';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 6;
+    ctx.strokeText(text, x, y);
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = th.base;
+    ctx.fillText(text, x, y);
+    if (progress > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 10, y - size, 10 + w * progress, size * 2);
+      ctx.clip();
+      ctx.fillStyle = th.wipe;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+    }
+    ctx.restore();
+    return { x, size };
+  }
+
+  function dots(ctx, n, x, y, th) {
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    let size = KSIZE;
-    ctx.font = `400 ${size}px ${FONT}`;
-    let w = ctx.measureText(slot.text).width;
-    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `400 ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
-    const x = (W - w) / 2;
-    const wipe = th.wipe || th.accent;
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.round(size * 0.16);
-    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.strokeText(slot.text, x, y);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(slot.text, x, y);
-    if (slot.progress > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x - 10, y - size, 10 + w * slot.progress, size * 2);
-      ctx.clip();
-      ctx.fillStyle = wipe;
-      ctx.fillText(slot.text, x, y);
-      ctx.restore();
-    }
-    if (slot.dots) {
-      ctx.font = `400 44px ${FONT}`;
-      const d = Array(slot.dots).fill('●').join(' ');
-      ctx.lineWidth = 8;
-      ctx.strokeText(d, x, y - size * 0.95);
-      ctx.fillStyle = wipe;
-      ctx.fillText(d, x, y - size * 0.95);
-    }
+    setFont(ctx, 48);
+    const d = Array(n).fill('●').join(' ');
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = 'rgba(10,8,16,0.9)';
+    ctx.strokeText(d, x, y);
+    ctx.fillStyle = th.wipe;
+    ctx.fillText(d, x, y);
     ctx.restore();
   }
 
   function titleCard(ctx, song, th, logo) {
-    drawLogo(ctx, logo, H / 2 - 230, 150);
-    line(ctx, song.title, H / 2 + 20, 120, th.accent);
-    line(ctx, song.performers, H / 2 + 150, 56, th.text);
+    drawLogo(ctx, logo, null, H / 2 - 230, 160, 0.95);
+    line(ctx, song.title, H / 2 + 20, 124, th.accent);
+    line(ctx, song.performers, H / 2 + 150, 58, th.base);
   }
 
+  // 왼쪽 위 로고 + (곡 시작 직후 몇 초) 로고 옆 곡 제목·가수
+  const LOGO_X = 80, LOGO_Y = 92, LOGO_H = 84;
+  function drawCorner(ctx, song, th, logo, infoAlpha) {
+    const lw = drawLogo(ctx, logo, LOGO_X, LOGO_Y, LOGO_H, 0.8) || 0;
+    if (infoAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = infoAlpha;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = 14;
+      const x = LOGO_X + lw + 34;
+      setFont(ctx, 46);
+      ctx.fillStyle = th.accent;
+      ctx.fillText(song.title, x, LOGO_Y - 16);
+      setFont(ctx, 30);
+      ctx.fillStyle = th.base;
+      ctx.fillText(song.performers, x, LOGO_Y + 26);
+      ctx.restore();
+    }
+  }
+
+  // state.time: 영상 시각(초), state.view: KaraokeEngine.pairAt 결과, state.info: 곡 정보 오버레이 투명도
   function drawFrame(ctx, song, state, lastLyrics, logo) {
     const th = song.theme;
     ctx.save();
     ctx.globalAlpha = 1;
-    drawBackground(ctx, song);
+    drawBackground(ctx, song, state.time || 0);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    
+    const v = state.view;
+    let corner = true;
+
     switch (state.phase) {
       case 'intro':
         titleCard(ctx, song, th, logo);
+        corner = false;
         break;
       case 'countdown':
-        line(ctx, String(state.countdown), H / 2 + 10, 280, th.accent);
-        line(ctx, song.title, H - 140, 56, th.dim);
+        line(ctx, String(state.countdown), H / 2 + 10, 300, th.accent);
+        line(ctx, song.title, H - 140, 58, th.dim);
         break;
       case 'interlude':
-      case 'lyrics': {
-        const k = state.karaoke;
-        if (!k) break;
-        if (k.beforeFirst) { titleCard(ctx, song, th, logo); break; }
-        if (!k.slots[0] && !k.slots[1]) { line(ctx, '♪  간주 중  ♪', (SLOT_Y[0] + SLOT_Y[1]) / 2, 56, th.dim); break; }
-        k.slots.forEach((slot, i) => { if (slot) karaokeLine(ctx, slot, SLOT_Y[i], th); });
-        break;
-      }
-      case 'outro':
+      case 'lyrics':
+        if (!v) break;
+        if (v.beforeFirst) { titleCard(ctx, song, th, logo); corner = false; break; }
+        if (v.current) {
+          const c = lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
+          if (v.current.dots) dots(ctx, v.current.dots, c.x, CUR_Y - c.size * 0.95, th);
+        }
+        if (v.next) lyricLine(ctx, v.next.text, NEXT_Y, NEXT_SIZE, th, 0, 0.5);
         break;
       default:
         break;
     }
-    if (state.phase !== 'intro' && !(state.karaoke && state.karaoke.beforeFirst) && logo && logo.complete && logo.naturalWidth) {
-      const lh = 64, lw = lh * logo.naturalWidth / logo.naturalHeight;
-      ctx.globalAlpha = 0.9;
-      ctx.drawImage(logo, 56, 44, lw, lh);
-      ctx.globalAlpha = 1;
-    }
+    if (corner) drawCorner(ctx, song, th, logo, state.info || 0);
     if (state.phase === 'outro' || state.phase === 'end') { // fade: 1 → 0 (검정 오버레이)
       ctx.globalAlpha = 1 - state.fade;
       ctx.fillStyle = '#000';
@@ -182,7 +232,7 @@
   }
   if (recordMode) hideBack();
   ['mousemove', 'touchstart'].forEach((ev) => document.addEventListener(ev, peekBack, { passive: true }));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) location.href = '../'; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) { if (window.leaveTo) window.leaveTo('../'); else location.href = '../'; } });
   if (document.fonts && document.fonts.load) document.fonts.load('400 92px "Black Han Sans"');
   const audio = new Audio(song.audio);
   audio.preload = 'auto';
@@ -229,7 +279,12 @@
         }
       }
       const s = started ? KaraokeEngine.stateAt(timeline, t) : KaraokeEngine.stateAt(timeline, 0);
-      s.karaoke = started ? KaraokeEngine.slotsAt(timeline, t) : null;
+      s.time = performance.now() / 1000;
+      s.view = started ? KaraokeEngine.pairAt(timeline, t) : null;
+      if (s.view && !s.view.beforeFirst && started) { // 제목 카드가 끝난 뒤 4초 표시 + 1초 페이드
+        const since = t - timeline.audioStart - s.view.firstShow;
+        s.info = since < 0 ? 0 : since < 4 ? 1 : Math.max(0, 5 - since);
+      }
       if (s.phase === 'lyrics' && s.current != null) lastLyrics = s;
       if (s.phase === 'end' && !finished) { finished = true; audio.pause(); peekBack(); }
       drawFrame(ctx, song, s, lastLyrics, logo);

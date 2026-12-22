@@ -37,6 +37,10 @@
     box-shadow: 0 0 6px 2px rgba(255,230,160,.6); opacity: 0; animation: spark 6s ease-in-out infinite; }
   @keyframes spark { 20%, 80% { opacity: .9; } 100% { transform: translateY(-80px); opacity: 0; } }
 
+  body { animation: pageIn .6s ease both; }
+  body.leaving { animation: pageOut .35s ease forwards; }
+  @keyframes pageIn { from { opacity: 0; } }
+  @keyframes pageOut { to { opacity: 0; } }
   main { position: relative; z-index: 3; max-width: 620px; margin: 0 auto; text-align: center;
     padding: clamp(36px, 9vh, 90px) 18px calc(40px + env(safe-area-inset-bottom)); }
   .logo { width: min(150px, 38vw); height: auto; display: block; margin: 0 auto 22px;
@@ -78,13 +82,13 @@
   <p class="h1-sub">마법사의 노래방</p>
   <p class="lead">부를 노래를 골라 주세요. 마법의 무대가 시작됩니다.</p>
 
-  <a class="song" href="karaoke/index.html?song=cocktail">
+  <a class="song" data-fade href="karaoke/index.html?song=cocktail">
     <small>SPELL · I</small>
     <b>칵테일 사랑</b>
     <span>최형기 &amp; 강윤지</span>
     <i>▶ 무대 열기</i>
   </a>
-  <a class="song" href="karaoke/index.html?song=million">
+  <a class="song" data-fade href="karaoke/index.html?song=million">
     <small>SPELL · II</small>
     <b>A Million Dreams</b>
     <span>오연정 강사님 &amp; 이예나</span>
@@ -108,6 +112,15 @@
     s.style.animationDuration = (4 + Math.random() * 4).toFixed(2) + 's';
     fx.appendChild(s);
   }
+</script>
+<script>
+  // 링크 이동 시 부드럽게 페이드 아웃
+  function leaveTo(url) { document.body.classList.add('leaving'); setTimeout(() => { location.href = url; }, 330); }
+  document.querySelectorAll('a[data-fade]').forEach((a) => a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); leaveTo(a.href);
+  }));
+  window.addEventListener('pageshow', (e) => { if (e.persisted) document.body.classList.remove('leaving'); });
 </script>
 </body>
 </html>

@@ -29,7 +29,13 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    { // 희미한 별 (고정 배치)
+    if (song.id === 'cocktail') { // 아주 은은한 따뜻한 빛
+      const r = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, 900);
+      r.addColorStop(0, 'rgba(255,157,77,0.10)');
+      r.addColorStop(1, 'rgba(255,157,77,0)');
+      ctx.fillStyle = r;
+      ctx.fillRect(0, 0, W, H);
+    } else { // 희미한 별 (고정 배치)
       ctx.fillStyle = 'rgba(255,217,120,0.35)';
       for (let i = 0; i < 40; i++) {
         const x = (i * 947 + 131) % W, y = (i * 389 + 57) % (H * 0.45), s = 1 + (i % 3);

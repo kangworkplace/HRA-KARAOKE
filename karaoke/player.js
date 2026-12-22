@@ -231,7 +231,7 @@
       case 'lyrics':
         if (!v) break;
         if (v.beforeFirst) { titleCard(ctx, song, th, logo); corner = false; break; }
-        drawWatermark(ctx, logo, th, state.time || 0, state.markOpacity == null ? 0.12 : state.markOpacity);
+        drawWatermark(ctx, logo, th, state.time || 0, state.markOpacity == null ? 0.5 : state.markOpacity);
         if (v.current) {
           const c = lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
           if (v.current.dots) dots(ctx, v.current.dots, c.x, CUR_Y - c.size * 0.95, th);
@@ -277,7 +277,7 @@
   const ctx = canvas.getContext('2d');
   const back = document.getElementById('back');
   const recordMode = params.get('record') === '1';
-  const markOpacity = params.has('mark') ? Number(params.get('mark')) : 0.12; // 큰 로고 진하기 (테스트용 ?mark=0.1)
+  const markOpacity = params.has('mark') ? Number(params.get('mark')) : 0.5; // 큰 로고 진하기 (테스트용 ?mark=0.1)
   let backTimer = null;
   function hideBack() { if (back) back.classList.add('off'); }
   function peekBack() {

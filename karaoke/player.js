@@ -1,15 +1,15 @@
 // 노래방 가사 영상 재생기: 1920x1080 canvas에 KaraokeEngine 상태를 그린다.
 (function () {
   const W = 1920, H = 1080;
-  const FONT = '"Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  const FONT = '"Black Han Sans", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
   const MAX_W = W * 0.9;
 
   function fitFont(ctx, text, size) {
-    ctx.font = `800 ${size}px ${FONT}`;
+    ctx.font = `400 ${size}px ${FONT}`;
     const w = ctx.measureText(text).width;
     if (w > MAX_W) {
       size = Math.floor(size * MAX_W / w);
-      ctx.font = `800 ${size}px ${FONT}`;
+      ctx.font = `400 ${size}px ${FONT}`;
     }
   }
 
@@ -29,13 +29,7 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    if (song.id === 'cocktail') { // 아주 은은한 따뜻한 빛
-      const r = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, 900);
-      r.addColorStop(0, 'rgba(255,157,77,0.10)');
-      r.addColorStop(1, 'rgba(255,157,77,0)');
-      ctx.fillStyle = r;
-      ctx.fillRect(0, 0, W, H);
-    } else if (song.id === 'million') { // 희미한 별 몇 개 (고정 배치)
+    { // 희미한 별 (고정 배치)
       ctx.fillStyle = 'rgba(255,217,120,0.35)';
       for (let i = 0; i < 40; i++) {
         const x = (i * 947 + 131) % W, y = (i * 389 + 57) % (H * 0.45), s = 1 + (i % 3);
@@ -64,9 +58,9 @@
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let size = KSIZE;
-    ctx.font = `800 ${size}px ${FONT}`;
+    ctx.font = `400 ${size}px ${FONT}`;
     let w = ctx.measureText(slot.text).width;
-    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `800 ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
+    if (w > MAX_W) { size = Math.floor(size * MAX_W / w); ctx.font = `400 ${size}px ${FONT}`; w = ctx.measureText(slot.text).width; }
     const x = (W - w) / 2;
     const wipe = th.wipe || th.accent;
     ctx.lineJoin = 'round';
@@ -85,7 +79,7 @@
       ctx.restore();
     }
     if (slot.dots) {
-      ctx.font = `800 44px ${FONT}`;
+      ctx.font = `400 44px ${FONT}`;
       const d = Array(slot.dots).fill('●').join(' ');
       ctx.lineWidth = 8;
       ctx.strokeText(d, x, y - size * 0.95);
@@ -183,7 +177,7 @@
   if (recordMode) hideBack();
   ['mousemove', 'touchstart'].forEach((ev) => document.addEventListener(ev, peekBack, { passive: true }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !recordMode) location.href = '../'; });
-  if (document.fonts && document.fonts.load) document.fonts.load('800 92px Pretendard');
+  if (document.fonts && document.fonts.load) document.fonts.load('400 92px "Black Han Sans"');
   const audio = new Audio(song.audio);
   audio.preload = 'auto';
   audio.addEventListener('error', () => fail('음원 파일(' + song.audio + ')을 불러오지 못했습니다.'));

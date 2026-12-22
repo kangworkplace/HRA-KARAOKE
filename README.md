@@ -1,4 +1,4 @@
-# HRA 송년회 노래방 가사 영상
+# 세이렌의 멜로디 (HRA 송년회 노래방)
 
 HRA 20기 송년회 무대(칵테일 사랑, A Million Dreams)용 노래방식 가사 영상 도구입니다.
 원본 작업은 HRA-HAPPY-YEAR 저장소의 `송년회 리얼/karaoke` 브랜치 `karaoke-lyrics-video`에 있습니다.

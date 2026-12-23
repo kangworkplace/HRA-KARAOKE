@@ -98,15 +98,6 @@
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = th.base;
     ctx.fillText(text, x, y);
-    if (progress > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x - 10, y - size, 10 + w * progress, size * 2);
-      ctx.clip();
-      ctx.fillStyle = th.wipe;
-      ctx.fillText(text, x, y);
-      ctx.restore();
-    }
     ctx.restore();
     return { x, size };
   }

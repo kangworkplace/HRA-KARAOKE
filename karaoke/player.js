@@ -233,8 +233,7 @@
         if (v.beforeFirst) { titleCard(ctx, song, th, logo); corner = false; break; }
         drawWatermark(ctx, logo, th, state.time || 0, state.markOpacity == null ? 0.5 : state.markOpacity);
         if (v.current) {
-          const c = lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
-          if (v.current.dots) dots(ctx, v.current.dots, c.x, CUR_Y - c.size * 0.95, th);
+          lyricLine(ctx, v.current.text, CUR_Y, CUR_SIZE, th, v.current.progress, 1);
         }
         if (v.next) lyricLine(ctx, v.next.text, NEXT_Y, NEXT_SIZE, th, 0, 0.5);
         break;
